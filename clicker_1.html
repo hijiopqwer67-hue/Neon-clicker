@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кликер</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;padding:12px;min-height:100vh;color:#fff;font-family:'Trebuchet MS',Verdana,sans-serif;background:linear-gradient(180deg,#0b0221,#2a0a4a 55%,#7a1668);background-attachment:fixed}
+.app,.col{display:flex;flex-direction:column;align-items:center;gap:9px;width:100%}
+.app{max-width:420px;margin:auto}
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%}
+.top{width:100%;display:flex;justify-content:space-between;align-items:center}
+.title{font-size:28px;font-weight:900;font-style:italic;letter-spacing:4px;color:#fff;text-shadow:0 0 8px #ff2bd6,3px 3px 0 #00e5ff}
+.stars{background:#ffe600;color:#2a0a4a;padding:6px 14px;font-weight:900;transform:skew(-10deg);box-shadow:4px 4px 0 #ff2bd6}
+.controls{display:flex;gap:10px}
+button{font-family:inherit;cursor:pointer}
+button:active{transform:translate(2px,2px)}
+.ctrl{background:none;border:2px solid #00e5ff;color:#00e5ff;font-weight:700;padding:7px 12px}
+.ctrl.on{background:#00e5ff;color:#0b0221;box-shadow:0 0 12px #00e5ff}
+.box{width:100%;background:#0006;border:2px solid #ff2bd6;padding:9px;text-align:center;font-size:12px;box-shadow:0 0 10px #ff2bd677}
+.vol{display:flex;align-items:center;gap:8px}
+.vol input{flex:1;accent-color:#ff2bd6}
+#status{color:#ffe600}
+#score{font-size:42px;font-weight:900;color:#00e5ff;text-shadow:0 0 14px #00e5ff}
+#arena{position:relative;width:100%;height:220px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#cube{width:170px;height:170px;border-radius:50%;border:6px double #fff;font-size:28px;font-weight:900;text-shadow:0 2px 8px #000a;transition:transform .08s}
+#cube.hit{transform:scale(.86) rotate(-8deg)}
+@keyframes rainbow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.pop{position:absolute;pointer-events:none;font-size:24px;font-weight:900;color:#ffe600;text-shadow:2px 2px 0 #ff2bd6;animation:fly .6s ease-out forwards}
+@keyframes fly{to{opacity:0;transform:translateY(-70px) rotate(12deg) scale(1.3)}}
+.btn{width:100%;padding:12px;border:0;border-left:6px solid #00e5ff;background:#ffffff18;color:#fff;font-size:14px;font-weight:700;text-align:left;box-shadow:4px 4px 0 #0007}
+#rebirth{border-color:#ffe600;background:linear-gradient(90deg,#ff2bd6,#7b2cff)}
+#skins{width:100%;display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.skin{padding:11px 4px;border:2px solid #ffffff44;background:#0006;color:#fff;font-weight:700;font-size:12px}
+.skin.secret{border:2px dashed #ffe600}
+.skin.eq{background:#ff2bd6;border-color:#fff}
+#resetBtn{background:none;border:0;color:#fff8;padding:9px}
+@media (orientation:landscape){
+.app{max-width:980px}
+.main{grid-template-columns:1fr 1fr;align-items:start}
+.main>.col:first-child{position:sticky;top:6px}
+}
+@media (orientation:landscape) and (max-height:500px){
+.title{font-size:20px}
+#score{font-size:28px}
+#arena{height:150px}
+#cube{width:120px;height:120px;font-size:20px}
+.box{padding:5px}
+}
+@media (orientation:landscape){
+html,body{height:100%;min-height:0;overflow:hidden}
+body{height:100vh;height:100dvh;padding:8px}
+.app,.main{height:100%;min-height:0}
+.main{grid-template-rows:minmax(0,1fr);align-items:stretch}
+.main>.col{display:block;height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 8px 16px}
+.main>.col>*{margin-bottom:9px}
+.main>.col:first-child{display:flex;flex-wrap:nowrap;justify-content:flex-start;position:static}
+.main>.col:first-child>*{flex-shrink:0;margin-bottom:0}
+#arena{order:-3}
+.main>.col:first-child>.box:not(.vol):not(#status){order:-2}
+#status{order:-1}
+}
+#shop{display:none;position:fixed;inset:0;z-index:5;background:#0b0221;overflow-y:auto;padding:14px}
+#shop.open{display:block}
+#shop .app{height:auto}
+#shopList{width:100%;display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@keyframes glitch{0%{filter:none;translate:0}25%{filter:hue-rotate(90deg);translate:-4px 2px}50%{filter:invert(1);translate:4px -2px}75%{filter:hue-rotate(220deg);translate:-2px -3px}100%{filter:none;translate:0}}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="main">
+<div class="col">
+<div class="top"><div class="title">КЛИКЕР</div><div class="stars">⭐ <span id="stars">0</span></div></div>
+<div class="controls">
+<button class="ctrl on" id="musicBtn">🎵 Песня: ВКЛ</button>
+<button class="ctrl on" id="sfxBtn">🔊 Звуки: ВКЛ</button>
+</div>
+<div class="box vol">🎚️ Громкость <input id="vol" type="range" min="0" max="100"><span id="volVal"></span></div>
+<div class="box" id="status">Нажми на куб, чтобы начать!</div>
+<div class="box"><div id="score">0</div><div id="info"></div></div>
+<div id="arena"><button id="cube">ЖМИ!</button></div>
+</div>
+<div class="col">
+<button class="btn" id="shopBtn">🛒 Магазин за звёзды ⭐</button>
+<button class="btn" id="upPower"></button>
+<button class="btn" id="upAuto"></button>
+<button class="btn" id="upMult"></button>
+<button class="btn" id="rebirth"></button>
+<b>🎨 Скины</b>
+<div id="skins"></div>
+<div class="box">🔒 Секретные скины:<br>🐱 Кот — 10 000 очков<br>🧊 Холодильник — 100 000 очков<br>🐻 Фредди — 1 000 000 очков<br>🐶 Собака — 5 000 000 очков<br>🍔 Еда — 10 000 000 очков<br>🏆 Победитель — 30 перерождений<br><span id="progress"></span></div>
+</div>
+</div>
+<button id="resetBtn">Сбросить прогресс</button>
+</div>
+<div id="shop"><div class="app"><div class="title">МАГАЗИН ⭐</div><div class="box">Твои звёзды: <b id="shopStars">0</b><br><span id="shopMsg"></span></div><div id="shopList"></div><button class="btn" id="shopClose">✖ Закрыть</button></div></div>
+<script>
+(function(){
+'use strict';
+function g(a,b){return 'linear-gradient(145deg,'+a+','+b+')'}
+// id, название, цена, цвет, рамка
+var SKINS=[
+['neon','Неон',0,g('#0284c7','#38bdf8'),'#7dd3fc'],
+['blue','Синий',80,'#2563eb','#93c5fd'],
+['cyan','Голубой',180,'#06b6d4','#cffafe'],
+['purple','Фиолетовый',350,'#9333ea','#e9d5ff'],
+['pink','Розовый',550,g('#db2777','#f472b6'),'#fbcfe8'],
+['lava','Лава',850,g('#dc2626','#f97316'),'#fdba74'],
+['emerald','Изумруд',1300,'#10b981','#6ee7b7'],
+['gold','Золото',2000,g('#ca8a04','#fde047'),'#fef08a'],
+['mixed','Перемешанный',3200,'conic-gradient(red,blue,yellow,red,blue,yellow,red)','#fff'],
+['rainbow','Радужный',4800,'linear-gradient(90deg,red,orange,yellow,lime,cyan,blue,indigo,violet,red)','#fff'],
+['cat','🐱 Кот',0,g('#f9a8d4','#9333ea'),'#fce7f3','🐱',10000],
+['fridge','🧊 Холодильник',0,'linear-gradient(90deg,#cbd5e1,#f8fafc,#94a3b8)','#fff','🧊',100000],
+['freddy','🐻 Фредди Фазбер',0,g('#78350f','#d97706'),'#fbbf24','🐻',1000000],
+['dog','🐶 Собака',0,g('#fbbf24','#92400e'),'#fde68a','🐶',5000000],
+['food','🍔 Еда',0,g('#ef4444','#facc15'),'#fff','🍔',10000000],
+['achievement','🏆 Победитель',0,g('#facc15','#f97316'),'#fef08a','🏆',0]
+].map(function(a){return{id:a[0],name:a[1],price:a[2],bg:a[3],border:a[4],emoji:a[5],need:a[6],secret:!!a[5]}});
+
+var px='repeating-conic-gradient(#14532d 0 25%,#22c55e 0 50%,#166534 0 75%,#4ade80 0) 0 0/34px 34px';
+[['miner','Пиксельный шахтёр',2,'repeating-conic-gradient(#475569 0 25%,#64748b 0 50%) 0 0/40px 40px','👷'],
+['monkey','Смешная обезьяна',4,g('#fde68a','#b45309'),'🙈'],
+['leaves','Листва дуба',7,px,''],
+['car','Машина',13,g('#38bdf8','#334155'),'🚗'],
+['glitch','Глитч',16,'repeating-linear-gradient(0deg,#f0f 0 9px,#000 9px 15px,#0ff 15px 22px)','👾'],
+['brown','Коричневый куб',21,'#78350f',''],
+['camera','Камера',26,g('#94a3b8','#1e293b'),'📷'],
+['costume','Костюм победителя',30,g('#fff7ae','#eab308'),'🤵👑']
+].forEach(function(a){SKINS.push({id:a[0],name:a[1],star:a[2],bg:a[3],border:'#fff',emoji:a[4]})});
+
+var KEY='clicker_save_v8';
+function fresh(){return{score:0,power:1,auto:0,multLvl:0,stars:0,rebirths:0,owned:['neon'],skin:'neon',volume:85,layout:'portrait',totalEarned:0,totalClicks:0}}
+var state=fresh();
+try{
+var s=JSON.parse(localStorage.getItem(KEY)||'null');
+if(s)for(var k in state)if(typeof s[k]===typeof state[k])state[k]=s[k];
+}catch(e){}
+state.rebirths=Math.max(state.rebirths,state.stars);
+
+var $=function(id){return document.getElementById(id)};
+var cube=$('cube'),statusEl=$('status'),arena=$('arena');
+var musicOn=true,sfxOn=true,ctx=null,master=null,timer=null,note=0;
+var NOTES=[440,0,523,659,880,659,523,0,349,0,440,523,698,523,440,0,392,0,494,587,784,587,494,587,330,415,494,659,831,659,494,415];
+
+function say(t){statusEl.textContent=t}
+function num(n){return Math.floor(n).toLocaleString('ru-RU')}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+
+function unlockAudio(){
+try{
+if(!ctx){
+ctx=new (window.AudioContext||window.webkitAudioContext)();
+master=ctx.createGain();master.gain.value=state.volume/100;master.connect(ctx.destination);
+}
+if(ctx.state==='suspended')ctx.resume();
+if(musicOn)startSong();
+}catch(e){}
+}
+function beep(f,dur,type,vol,delay){
+if(!ctx)return;
+var t=ctx.currentTime+(delay||0),o=ctx.createOscillator(),v=ctx.createGain();
+o.type=type;o.frequency.value=f;
+v.gain.setValueAtTime(vol,t);v.gain.exponentialRampToValueAtTime(.001,t+dur);
+o.connect(v);v.connect(master);o.start(t);o.stop(t+dur+.02);
+}
+function sfx(list){if(sfxOn)list.forEach(function(f,i){beep(f,.12,'triangle',.4,i*.08)})}
+function error(t){sfx([180]);say(t)}
+function step(){
+var f=NOTES[note%NOTES.length],bass=[110,87,98,82][Math.floor(note/8)%4];
+if(f)beep(f,.18,'square',.06);
+if(note%2===0)beep(bass,.2,'triangle',.3);
+if(note%4===2)beep(3000,.03,'square',.03);
+note++;
+}
+function startSong(){if(musicOn&&ctx&&!timer&&!document.hidden)timer=setInterval(step,180)}
+function stopSong(){clearInterval(timer);timer=null}
+document.addEventListener('visibilitychange',function(){if(document.hidden)stopSong();else startSong()});
+
+$('musicBtn').onclick=function(){
+var first=!ctx;
+if(!first)musicOn=!musicOn;
+unlockAudio();
+if(!musicOn)stopSong();
+this.classList.toggle('on',musicOn);
+this.textContent=musicOn?'🎵 Песня: ВКЛ':'🎵 Песня: ВЫКЛ';
+};
+$('sfxBtn').onclick=function(){
+unlockAudio();sfxOn=!sfxOn;
+this.classList.toggle('on',sfxOn);
+this.textContent=sfxOn?'🔊 Звуки: ВКЛ':'🔊 Звуки: ВЫКЛ';
+};
+function applyVolume(){
+$('vol').value=state.volume;$('volVal').textContent=state.volume+'%';
+if(master)master.gain.value=state.volume/100;
+}
+$('vol').oninput=function(){state.volume=Number(this.value);applyVolume();save()};
+
+function powerCost(){return Math.round(15*Math.pow(1.5,state.power-1))}
+function autoCost(){return Math.round(50*Math.pow(1.6,state.auto/2))}
+function multCost(){return Math.round(200*Math.pow(2.5,state.multLvl))}
+function mult(){return Math.pow(2,state.multLvl)*(1+state.stars*.25)}
+function rebirthCost(){return Math.round(1000*Math.pow(1.5,state.stars))}
+function clickGain(){return Math.max(1,Math.round(state.power*mult()))}
+
+// куб меняется только когда надевают другой скин
+function applySkin(){
+var sk=SKINS.find(function(x){return x.id===state.skin})||SKINS[0];
+cube.style.background=sk.bg;
+cube.style.borderColor=sk.border;
+cube.style.boxShadow='0 0 30px '+sk.border+',0 0 70px #ff2bd6';
+cube.style.color=sk.id==='fridge'?'#334155':'#fff';
+cube.style.backgroundSize=sk.id==='rainbow'?'500% 500%':'auto';
+cube.style.animation=sk.id==='rainbow'?'rainbow 3s linear infinite':'none';
+cube.textContent=sk.emoji||'ЖМИ!';
+cube.style.borderRadius=sk.id==='brown'||sk.id==='leaves'||sk.id==='miner'?'12px':'50%';
+if(sk.id==='glitch')cube.style.animation='glitch .5s steps(2) infinite';
+}
+
+function renderSkins(){
+var box=$('skins');box.innerHTML='';
+SKINS.forEach(function(sk){
+if(sk.star)return;
+var owned=state.owned.indexOf(sk.id)>=0,eq=state.skin===sk.id;
+var b=document.createElement('button');
+b.className='skin'+(sk.secret?' secret':'')+(eq?' eq':'');
+b.textContent=sk.secret&&!owned?'🔒 ???':eq?sk.name+' ✓':owned?sk.name+' (надеть)':sk.name+' • '+sk.price;
+b.onclick=function(){
+unlockAudio();
+if(!owned){
+if(sk.secret)return error('Этот скин ещё секретный! 🔒');
+if(state.score<sk.price)return error('Не хватает очков!');
+state.score-=sk.price;state.owned.push(sk.id);
+}
+state.skin=sk.id;sfx([523,659,1046]);say('Скин «'+sk.name+'» надет!');
+applySkin();renderSkins();update();
+};
+box.appendChild(b);
+});
+}
+
+function renderShop(){
+var box=$('shopList');box.innerHTML='';
+$('shopStars').textContent=state.stars;
+SKINS.forEach(function(sk){
+if(!sk.star)return;
+var owned=state.owned.indexOf(sk.id)>=0,eq=state.skin===sk.id;
+var b=document.createElement('button');
+b.className='skin'+(eq?' eq':'');
+b.textContent=(sk.emoji||'🟩')+' '+sk.name+(eq?' ✓':owned?' (надеть)':' • '+sk.star+' ⭐');
+if(sk.id==='brown'&&!owned)b.textContent='🟫 '+sk.name+' • 21 ⭐';
+if(sk.id==='brown'&&owned)b.textContent='🟫 '+sk.name+(eq?' ✓':' (надеть)');
+b.onclick=function(){
+unlockAudio();
+if(!owned){
+if(state.stars<sk.star){sfx([180]);$('shopMsg').textContent='Не хватает звёзд!';return}
+state.stars-=sk.star;state.owned.push(sk.id);
+}
+state.skin=sk.id;sfx([523,659,1046]);$('shopMsg').textContent='«'+sk.name+'» надет!';
+applySkin();renderSkins();update();renderShop();
+};
+box.appendChild(b);
+});
+}
+$('shopBtn').onclick=function(){unlockAudio();$('shopMsg').textContent='';renderShop();$('shop').classList.add('open')};
+$('shopClose').onclick=function(){$('shop').classList.remove('open')};
+
+function update(){
+var opened=false;
+SKINS.forEach(function(sk){
+if(!sk.secret||state.owned.indexOf(sk.id)>=0)return;
+if(sk.need?state.totalEarned>=sk.need:state.rebirths>=30){
+state.owned.push(sk.id);opened=true;say('🎉 Открыт секретный скин: '+sk.name+'!');
+}
+});
+if(opened)renderSkins();
+$('score').textContent=num(state.score);
+$('stars').textContent=state.stars;
+$('info').textContent='За клик: '+clickGain()+' • В сек: '+Math.round(state.auto*mult())+' • Бонус: ×'+mult().toFixed(2);
+$('upPower').textContent='⚡ +1 к клику ('+num(powerCost())+')';
+$('upAuto').textContent='🤖 +2 авто в сек ('+num(autoCost())+')';
+$('upMult').textContent=state.multLvl>=5?'🔥 ЛИМИТ ×2: 5/5':'🔥 Множитель ×2 ('+num(multCost())+') — '+state.multLvl+'/5';
+$('rebirth').textContent='♻️ Перерождение ('+num(rebirthCost())+')';
+$('progress').textContent='Заработано всего: '+num(state.totalEarned)+' • Перерождений: '+state.rebirths+'/30';
+save();
+}
+
+function earn(n){
+state.score=Math.round((state.score+n)*10)/10;
+state.totalEarned=Math.round((state.totalEarned+n)*10)/10;
+update();
+}
+cube.onclick=function(){
+unlockAudio();
+var n=clickGain();
+cube.classList.add('hit');
+setTimeout(function(){cube.classList.remove('hit')},90);
+var p=document.createElement('div');
+p.className='pop';p.textContent='+'+n;
+p.style.left=(25+Math.random()*45)+'%';p.style.top='40%';
+arena.appendChild(p);
+setTimeout(function(){p.remove()},620);
+state.totalClicks++;sfx([600]);earn(n);
+};
+
+function buy(cost,action,msg){
+unlockAudio();
+if(state.score<cost)return error('Не хватает очков!');
+state.score-=cost;action();sfx([587,880]);say(msg);update();
+}
+$('upPower').onclick=function(){buy(powerCost(),function(){state.power++},'Сила клика увеличена! ⚡')};
+$('upAuto').onclick=function(){buy(autoCost(),function(){state.auto+=2},'Автокликер улучшен! 🤖')};
+$('upMult').onclick=function(){
+if(state.multLvl>=5)return error('Лимит 5/5! Сделай перерождение ♻️');
+buy(multCost(),function(){state.multLvl++},'Множитель улучшен! 🔥');
+};
+
+// вместо окошка «Точно?» нужно нажать кнопку два раза
+var askKey='',askTime=0;
+function twice(key,text){
+if(askKey===key&&Date.now()-askTime<4000){askKey='';return true}
+askKey=key;askTime=Date.now();say(text);return false;
+}
+$('rebirth').onclick=function(){
+unlockAudio();
+if(state.score<rebirthCost())return error('Не хватает '+num(Math.ceil(rebirthCost()-state.score))+' очков!');
+if(!twice('rebirth','Нажми ещё раз! Очки и улучшения сбросятся, но ты получишь ⭐'))return;
+state.score=0;state.power=1;state.auto=0;state.multLvl=0;state.stars++;state.rebirths++;
+sfx([440,554,659,880]);say('Перерождение! Получена звезда ⭐');update();
+};
+$('resetBtn').onclick=function(){
+unlockAudio();
+if(!twice('reset','Нажми «Сбросить» ещё раз, чтобы удалить ВЕСЬ прогресс!'))return;
+var v=state.volume,l=state.layout;
+state=fresh();state.volume=v;state.layout=l;
+sfx([300,190]);say('Прогресс сброшен!');applySkin();renderSkins();update();
+};
+
+setInterval(function(){if(state.auto>0)earn(Math.round(state.auto*mult())/10)},100);
+
+applyVolume();applySkin();renderSkins();update();
+})();
+</script>
+</body>
+</html>
